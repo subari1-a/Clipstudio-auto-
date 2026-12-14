@@ -1,0 +1,32 @@
+name: Proses Video & Auto-Posting
+
+on:
+  schedule:
+    - cron: "0 1,13 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  proses-dan-posting:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode repo
+        uses: actions/checkout@v4
+
+      - name: Siapkan Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Potong video jadi klip
+        run: python3 scripts/clip_video.py
+
+      - name: Simpan hasil klip ke repo
+        run: |
+          git config user.name "clipstudio-bot"
+          git config user.email "clipstudio-bot@users.noreply.github.com"
+          git add output/ config/processed.json
+          git diff --staged --quiet && echo "Tidak ada perubahan baru." || git commit -m "Auto: klip baru $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push
