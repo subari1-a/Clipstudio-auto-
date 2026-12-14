@@ -1,0 +1,8 @@
+{
+  "clip_duration_seconds": 30,
+  "max_clips_per_video": 10,
+  "aspect_ratio": "9:16",
+  "style": "blur_bars",
+  "caption_text": "#fatcaistudio",
+  "output_resolution": "1080x1920"
+}
