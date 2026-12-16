@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ClipStudio Auto</title>
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root {
+    --bg1: #1a0a2e;
+    --bg2: #2d1b4e;
+    --accent: #7dd3fc;
+    --pink: #ec4899;
+    --card: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.12);
+    --text: #f1f5f9;
+    --muted: #a1a1aa;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, var(--bg2), var(--bg1));
+    color: var(--text);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  header {
+    text-align: center;
+    padding: 28px 16px 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    background: linear-gradient(90deg, var(--accent), var(--pink));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header p { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0 14px 40px; }
+  .status {
+    display: flex; gap: 10px; justify-content: center;
+    margin: 16px 0 24px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 14px; font-size: 0.78rem; color: var(--muted);
+  }
+  .video-group {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px; margin-bottom: 16px;
+  }
+  .video-group h2 {
+    font-size: 0.95rem; margin: 0 0 10px; word-break: break-all;
+    color: var(--accent);
+  }
+  .clip-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .clip-grid a {
+    display: block; text-decoration: none; color: var(--text);
+    background: rgba(0,0,0,0.25); border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .clip-grid video { width: 100%; display: block; aspect-ratio: 9/16; object-fit: cover; background:#000; }
+  .clip-grid span { display: block; text-align: center; font-size: 0.68rem; padding: 4px 0; color: var(--muted); }
+  .empty, .loading { text-align: center; color: var(--muted); margin-top: 40px; font-size: 0.9rem; }
+  .refresh-btn {
+    display: block; margin: 0 auto 20px; padding: 10px 22px;
+    background: linear-gradient(90deg, var(--accent), var(--pink));
+    border: none; border-radius: 999px; color: #1a0a2e; font-weight: 600;
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>ClipStudio Auto</h1>
+    <p>Status klip hasil proses otomatis</p>
+  </header>
+  <div class="wrap">
+    <div class="status" id="status-pills"></div>
+    <button class="refresh-btn" onclick="load()">🔄 Muat ulang</button>
+    <div id="content"><div class="loading">Memuat data dari GitHub…</div></div>
+  </div>
+
+<script>
+  const OWNER = "subari1-a";
+  const REPO = "Clipstudio-auto-";
+
+  const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/output`;
+  const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/output`;
+
+  async function load() {
+    const content = document.getElementById('content');
+    const pills = document.getElementById('status-pills');
+    content.innerHTML = '<div class="loading">Memuat…</div>';
+    pills.innerHTML = '';
+    try {
+      const res = await fetch(API);
+      if (!res.ok) throw new Error('Gagal mengambil data (' + res.status + ')');
+      const folders = await res.json();
+      const videoFolders = (Array.isArray(folders) ? folders : []).filter(f => f.type === 'dir');
+
+      if (videoFolders.length === 0) {
+        content.innerHTML = '<div class="empty">Belum ada klip. Upload video ke folder <b>input/</b> di repo, lalu jalankan workflow-nya.</div>';
+        return;
+      }
+
+      pills.innerHTML = `<div class="pill">${videoFolders.length} video diproses</div>`;
+
+      let html = '';
+      for (const folder of videoFolders.sort((a,b) => b.name.localeCompare(a.name))) {
+        const filesRes = await fetch(folder.url);
+        const files = await filesRes.json();
+        const clips = (Array.isArray(files) ? files : []).filter(f => f.name.endsWith('.mp4'));
+
+        html += `<div class="video-group"><h2>📁 ${folder.name}</h2><div class="clip-grid">`;
+        for (const clip of clips.sort((a,b) => a.name.localeCompare(b.name))) {
+          const url = `${RAW}/${encodeURIComponent(folder.name)}/${encodeURIComponent(clip.name)}`;
+          html += `<a href="${url}" target="_blank" rel="noopener">
+            <video src="${url}#t=0.5" preload="metadata" muted playsinline></video>
+            <span>${clip.name.replace('.mp4','')}</span>
+          </a>`;
+        }
+        html += `</div></div>`;
+      }
+      content.innerHTML = html;
+    } catch (err) {
+      content.innerHTML = `<div class="empty">Gagal memuat: ${err.message}<br><br>Pastikan nama akun & repo di dalam index.html sudah benar.</div>`;
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>
